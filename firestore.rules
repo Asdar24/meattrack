@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function prof(){ return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function ok(){ return request.auth != null && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && prof().active == true; }
+    function owner(){ return ok() && prof().role == 'owner'; }
+    match /users/{u} { allow read: if request.auth != null && (request.auth.uid == u || owner()); allow write: if owner(); }
+    match /products/{p} {
+      allow read: if ok();
+      allow create, delete: if owner();
+      allow update: if owner() || (ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stockGram','updatedAt'])
+                       && request.resource.data.stockGram >= 0);
+    }
+    match /customers/{c} { allow read, create, update: if ok(); allow delete: if owner(); }
+    match /sales/{s} {
+      allow read: if ok();
+      allow create: if ok() && request.resource.data.cashierId == request.auth.uid && request.resource.data.total > 0;
+      allow update: if ok() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['debtRemaining','paymentStatus'])
+                       && request.resource.data.debtRemaining >= 0 && request.resource.data.debtRemaining <= resource.data.debtRemaining;
+      allow delete: if false;
+    }
+    match /stock_movements/{m} { allow read: if ok(); allow create: if ok() && request.resource.data.userId == request.auth.uid; allow update, delete: if false; }
+    match /debts/{d} { allow read, create: if ok(); allow update: if ok() && request.resource.data.remaining >= 0 && request.resource.data.remaining <= resource.data.remaining; allow delete: if false; }
+    match /debt_payments/{d} { allow read: if ok(); allow create: if ok() && request.resource.data.userId == request.auth.uid; allow update, delete: if false; }
+    match /settings/{s} { allow read: if ok(); allow write: if owner(); }
+  }
+}

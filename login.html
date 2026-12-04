@@ -1,0 +1,29 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Masuk · MeatTrack</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head><body>
+<main class="auth">
+<section class="auth-art"><div class="brand"><span class="logo">M</span>MeatTrack</div>
+<div><h2>Catat tiap kilo, tiap nota.</h2><p>Stok daging, kasir, dan utang pelanggan dalam satu tempat yang rapi.</p></div>
+<div class="nota" aria-hidden="true"><b>Toko Daging Segar</b><hr><div><span>Daging sapi · 2 kg</span><span>Rp260.000</span></div><div><span>Iga sapi · 1 kg</span><span>Rp110.000</span></div><div><span>Tulang sapi · 500 g</span><span>Rp22.500</span></div><hr><div class="tot"><span>Total</span><span>Rp392.500</span></div></div></section>
+<section class="auth-form"><form id="lf"><div><h1>Masuk ke MeatTrack</h1><p>Gunakan akun yang diberikan pemilik toko.</p></div>
+<div id="le" class="err" role="alert" hidden></div>
+<label>Email<input id="em" type="email" autocomplete="username" placeholder="nama@email.com" required></label>
+<label>Kata sandi<span class="pwrap"><input id="pw" type="password" autocomplete="current-password" placeholder="Kata sandi" required><button type="button" id="eye">Lihat</button></span></label>
+<button class="btn g" id="lb" style="padding:12px">Masuk</button><p style="font-size:13px">Lupa kata sandi? Hubungi pemilik toko.</p></form></section></main>
+<script type="module">
+import{auth,db}from'./firebase-config.js';
+import{signInWithEmailAndPassword,onAuthStateChanged,signOut}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import{doc,getDoc}from'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const $=s=>document.querySelector(s),le=$('#le'),bt=$('#lb');
+const M={'auth/invalid-credential':'Email atau kata sandi salah.','auth/invalid-email':'Format email tidak valid.','auth/too-many-requests':'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.','auth/network-request-failed':'Tidak ada koneksi internet.','auth/user-disabled':'Akun ini dinonaktifkan.'};
+const show=t=>{le.textContent=t;le.hidden=!t},busy=b=>{bt.disabled=b;bt.classList.toggle('busy',b)};
+const e=new URLSearchParams(location.search).get('e');
+if(e==='akun')show('Akun belum terdaftar atau nonaktif. Hubungi pemilik toko.');
+if(e==='baca')show('Data akun tidak bisa dibaca. Periksa Security Rules dan dokumen akun di Firestore.');
+$('#eye').onclick=()=>{const p=$('#pw'),h=p.type==='password';p.type=h?'text':'password';$('#eye').textContent=h?'Sembunyikan':'Lihat'};
+$('#lf').onsubmit=async ev=>{ev.preventDefault();show('');busy(true);
+ try{await signInWithEmailAndPassword(auth,$('#em').value.trim(),$('#pw').value)}catch(x){busy(false);show(M[x.code]||'Gagal masuk: '+(x.code||x.message))}};
+onAuthStateChanged(auth,async u=>{if(!u)return;busy(true);
+ try{const s=await getDoc(doc(db,'users',u.uid));
+  if(s.exists()&&s.data().active){location.replace('dashboard.html');return}
+  await signOut(auth);busy(false);show('Akun belum terdaftar atau nonaktif. Hubungi pemilik toko.')}
+ catch(x){await signOut(auth);busy(false);show('Gagal membaca data akun: '+x.message)}});
+</script></body></html>
